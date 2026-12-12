@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>App Hub</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230f172a'/%3E%3Crect x='12' y='12' width='17' height='17' rx='4' fill='%2338bdf8'/%3E%3Crect x='35' y='12' width='17' height='17' rx='4' fill='%23818cf8'/%3E%3Crect x='12' y='35' width='17' height='17' rx='4' fill='%2334d399'/%3E%3Crect x='35' y='35' width='17' height='17' rx='4' fill='%23f472b6'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="bg-grid" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+            <rect x="3" y="3" width="8" height="8" rx="2" fill="#38bdf8" />
+            <rect x="13" y="3" width="8" height="8" rx="2" fill="#818cf8" />
+            <rect x="3" y="13" width="8" height="8" rx="2" fill="#34d399" />
+            <rect x="13" y="13" width="8" height="8" rx="2" fill="#f472b6" />
+          </svg>
+        </div>
+        <div class="brand-text">
+          <div class="brand-title-row">
+            <h1 id="siteTitle">App Hub</h1>
+            <span id="statusSummary" class="summary-pill" title="Online application count">0 apps</span>
+          </div>
+          <p id="siteSubtitle" class="brand-subtitle">24/7 Remote Software Portal</p>
+        </div>
+      </div>
+
+      <div class="search-wrap">
+        <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="8"></circle>
+          <path d="m21 21-4.3-4.3"></path>
+        </svg>
+        <input
+          id="searchInput"
+          type="search"
+          placeholder="Search applications, URLs, or categories..."
+          autocomplete="off"
+          aria-label="Search applications"
+        />
+        <kbd class="kbd-hint" aria-hidden="true">/</kbd>
+      </div>
+
+      <div class="toolbar">
+        <button id="addAppBtn" class="btn btn-primary" type="button" title="Add a new application (N)">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 5v14"></path>
+            <path d="M5 12h14"></path>
+          </svg>
+          <span>Add App</span>
+        </button>
+
+        <button id="editModeBtn" class="btn btn-ghost" type="button" aria-pressed="false" title="Toggle edit mode to edit, delete, or reorder apps">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 20h9"></path>
+            <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"></path>
+          </svg>
+          <span class="btn-label">Edit</span>
+        </button>
+
+        <button id="refreshStatusBtn" class="btn btn-icon" type="button" title="Refresh live online status" aria-label="Refresh live online status">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+            <path d="M3 3v5h5"></path>
+            <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"></path>
+            <path d="M16 16h5v5"></path>
+          </svg>
+        </button>
+
+        <button id="viewToggleBtn" class="btn btn-icon" type="button" title="Switch between grid and list view" aria-label="Switch view layout">
+          <svg id="viewToggleIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="8" y1="6" x2="21" y2="6"></line>
+            <line x1="8" y1="12" x2="21" y2="12"></line>
+            <line x1="8" y1="18" x2="21" y2="18"></line>
+            <line x1="3" y1="6" x2="3.01" y2="6"></line>
+            <line x1="3" y1="12" x2="3.01" y2="12"></line>
+            <line x1="3" y1="18" x2="3.01" y2="18"></line>
+          </svg>
+        </button>
+
+        <button id="settingsBtn" class="btn btn-icon" type="button" title="Portal settings and backup" aria-label="Portal settings">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"></path>
+          </svg>
+        </button>
+
+        <button id="themeToggleBtn" class="btn btn-icon" type="button" title="Toggle light or dark theme" aria-label="Toggle theme">
+          <svg id="themeIconSun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2"></path>
+            <path d="M12 20v2"></path>
+            <path d="m4.93 4.93 1.41 1.41"></path>
+            <path d="m17.66 17.66 1.41 1.41"></path>
+            <path d="M2 12h2"></path>
+            <path d="M20 12h2"></path>
+            <path d="m6.34 17.66-1.41 1.41"></path>
+            <path d="m19.07 4.93-1.41 1.41"></path>
+          </svg>
+          <svg id="themeIconMoon" class="hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="main-container">
+    <div id="editBanner" class="edit-banner hidden" role="status">
+      <div class="edit-banner-text">
+        <strong>Edit Mode</strong>
+        <span>Reorder, edit, or delete application links below. Changes save directly to your server.</span>
+      </div>
+      <button id="doneEditBtn" class="btn btn-secondary btn-sm" type="button">Done</button>
+    </div>
+
+    <nav class="category-bar" aria-label="Filter by category">
+      <div id="categoryPills" class="category-pills"></div>
+      <div class="meta-clock" id="liveClock" aria-label="Current time"></div>
+    </nav>
+
+    <section id="appsRoot" class="apps-root" aria-live="polite"></section>
+
+    <section id="emptyState" class="empty-state hidden">
+      <div class="empty-icon" aria-hidden="true">🔗</div>
+      <h2 id="emptyTitle">No applications found</h2>
+      <p id="emptyDesc">Add your first hosted application link to build your portal.</p>
+      <button id="emptyAddBtn" class="btn btn-primary" type="button">Add Application</button>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span id="storageBadge" class="storage-badge">Server sync active</span>
+    <span class="footer-sep">•</span>
+    <span id="lastCheckedText">Status check idle</span>
+    <span class="footer-sep">•</span>
+    <span>Press <kbd>/</kbd> to search, <kbd>N</kbd> to add app</span>
+  </footer>
+
+  <!-- Add / Edit Application Modal -->
+  <dialog id="appModal" class="modal" aria-labelledby="appModalTitle">
+    <form id="appForm" method="dialog" class="modal-card">
+      <div class="modal-header">
+        <h2 id="appModalTitle">Add Application</h2>
+        <button type="button" class="btn btn-icon modal-close" data-close-modal="appModal" aria-label="Close">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <input type="hidden" id="appId" />
+
+        <div class="field-row">
+          <label class="field">
+            <span>Application Name *</span>
+            <input id="appName" type="text" required maxlength="80" placeholder="e.g. Media Server" />
+          </label>
+
+          <label class="field field-sm">
+            <span>Icon / Emoji</span>
+            <input id="appIcon" type="text" maxlength="12" placeholder="🚀" />
+          </label>
+        </div>
+
+        <div class="icon-quick-picks" id="iconQuickPicks" aria-label="Quick icon presets"></div>
+
+        <label class="field">
+          <span>Hyperlink URL *</span>
+          <input id="appUrl" type="url" required placeholder="https://app.yourdomain.com or http://192.168.1.50:3000" />
+        </label>
+
+        <div class="field-row">
+          <label class="field">
+            <span>Category</span>
+            <input id="appCategory" type="text" maxlength="40" list="categorySuggestions" placeholder="e.g. Development, Media, System" />
+            <datalist id="categorySuggestions"></datalist>
+          </label>
+
+          <label class="field field-sm">
+            <span>Accent Color</span>
+            <div class="color-picker-wrap">
+              <input id="appColor" type="color" value="#38bdf8" />
+              <div id="colorSwatches" class="color-swatches"></div>
+            </div>
+          </label>
+        </div>
+
+        <label class="field">
+          <span>Description</span>
+          <textarea id="appDescription" rows="2" maxlength="200" placeholder="Short description of what this software does"></textarea>
+        </label>
+
+        <label class="checkbox-field">
+          <input id="appCheckHealth" type="checkbox" checked />
+          <span>Monitor live online status for this link</span>
+        </label>
+      </div>
+
+      <div class="modal-footer">
+        <button id="deleteAppInModalBtn" type="button" class="btn btn-danger hidden">Delete</button>
+        <div class="modal-footer-right">
+          <button type="button" class="btn btn-ghost" data-close-modal="appModal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Application</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Settings & Backup Modal -->
+  <dialog id="settingsModal" class="modal" aria-labelledby="settingsModalTitle">
+    <form id="settingsForm" method="dialog" class="modal-card">
+      <div class="modal-header">
+        <h2 id="settingsModalTitle">Portal Settings</h2>
+        <button type="button" class="btn btn-icon modal-close" data-close-modal="settingsModal" aria-label="Close">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <label class="field">
+          <span>Portal Title</span>
+          <input id="settingTitle" type="text" required maxlength="80" placeholder="App Hub" />
+        </label>
+
+        <label class="field">
+          <span>Subtitle</span>
+          <input id="settingSubtitle" type="text" maxlength="140" placeholder="24/7 Remote Software Portal" />
+        </label>
+
+        <label class="checkbox-field">
+          <input id="settingOpenNewTab" type="checkbox" checked />
+          <span>Open application hyperlinks in a new browser tab</span>
+        </label>
+
+        <label class="checkbox-field">
+          <input id="settingCheckStatus" type="checkbox" checked />
+          <span>Check live server status automatically</span>
+        </label>
+
+        <div id="adminTokenSection" class="field hidden">
+          <span>Admin Token (required to save changes on this server)</span>
+          <input id="settingAdminToken" type="password" placeholder="Enter ADMIN_TOKEN" autocomplete="off" />
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="backup-section">
+          <div class="backup-header">
+            <strong>Backup &amp; Restore</strong>
+            <span>Export or import your complete <code>apps.json</code> list.</span>
+          </div>
+          <div class="backup-actions">
+            <button id="exportJsonBtn" type="button" class="btn btn-secondary">Export apps.json</button>
+            <label class="btn btn-secondary file-btn">
+              Import apps.json
+              <input id="importJsonInput" type="file" accept=".json,application/json" hidden />
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <div></div>
+        <div class="modal-footer-right">
+          <button type="button" class="btn btn-ghost" data-close-modal="settingsModal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Settings</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,78 @@
+{
+  "siteTitle": "App Hub",
+  "siteSubtitle": "24/7 Remote Software Portal",
+  "openInNewTab": true,
+  "checkStatus": true,
+  "apps": [
+    {
+      "id": "app-notes",
+      "name": "Notes & Wiki",
+      "url": "http://localhost:3001",
+      "description": "Personal knowledge base and markdown notes.",
+      "category": "Productivity",
+      "icon": "📝",
+      "color": "#38bdf8",
+      "checkHealth": true
+    },
+    {
+      "id": "app-tasks",
+      "name": "Task Board",
+      "url": "http://localhost:3002",
+      "description": "Project boards, daily checklists, and sprint tracking.",
+      "category": "Productivity",
+      "icon": "✅",
+      "color": "#34d399",
+      "checkHealth": true
+    },
+    {
+      "id": "app-git",
+      "name": "Git Server",
+      "url": "http://localhost:3000",
+      "description": "Self-hosted source repositories and issue tracker.",
+      "category": "Development",
+      "icon": "🌿",
+      "color": "#a78bfa",
+      "checkHealth": true
+    },
+    {
+      "id": "app-api-docs",
+      "name": "API Explorer",
+      "url": "http://localhost:8000",
+      "description": "Interactive endpoints and service documentation.",
+      "category": "Development",
+      "icon": "⚡",
+      "color": "#fbbf24",
+      "checkHealth": true
+    },
+    {
+      "id": "app-files",
+      "name": "File Cloud",
+      "url": "http://localhost:8085",
+      "description": "Remote file browser, backups, and shared folders.",
+      "category": "System",
+      "icon": "📁",
+      "color": "#60a5fa",
+      "checkHealth": true
+    },
+    {
+      "id": "app-monitor",
+      "name": "Server Monitor",
+      "url": "http://localhost:8088/health",
+      "description": "Live uptime check and server health endpoint.",
+      "category": "System",
+      "icon": "📡",
+      "color": "#f472b6",
+      "checkHealth": true
+    },
+    {
+      "id": "app-mxjxgw2d",
+      "name": "Block diagram Script",
+      "url": "http://localhost:8080/",
+      "description": "",
+      "category": "General",
+      "icon": "✅",
+      "color": "#60a5fa",
+      "checkHealth": true
+    }
+  ]
+}

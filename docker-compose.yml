@@ -1,0 +1,14 @@
+services:
+  app-hub:
+    build: .
+    container_name: app-hub
+    restart: unless-stopped
+    ports:
+      - "8088:8088"
+    environment:
+      - PORT=8088
+      - DATA_FILE=/data/apps.json
+      # Optional: set ADMIN_TOKEN to protect edits on a public remote server
+      # - ADMIN_TOKEN=change-this-secret
+    volumes:
+      - ./data:/data
