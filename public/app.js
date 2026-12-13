@@ -21,8 +21,15 @@ const state = {
   editMode: false,
   viewMode: localStorage.getItem(VIEW_STORAGE_KEY) === 'list' ? 'list' : 'grid',
   serverMode: true,
+  localControlEnabled: false,
+  scanRoot: 'F:\\',
   authRequired: false,
   statusTimer: null,
+  fastPollTimer: null,
+  busyApps: new Set(),
+  pendingOpenApps: new Set(),
+  activeLogsAppId: null,
+  logsTimer: null,
 };
 
 const el = {
@@ -35,6 +42,12 @@ const el = {
   editModeBtn: document.getElementById('editModeBtn'),
   doneEditBtn: document.getElementById('doneEditBtn'),
   editBanner: document.getElementById('editBanner'),
+  localControlBar: document.getElementById('localControlBar'),
+  scanRootLabel: document.getElementById('scanRootLabel'),
+  localControlSummary: document.getElementById('localControlSummary'),
+  startAllBtn: document.getElementById('startAllBtn'),
+  stopAllBtn: document.getElementById('stopAllBtn'),
+  scanDriveBtn: document.getElementById('scanDriveBtn'),
   refreshStatusBtn: document.getElementById('refreshStatusBtn'),
   viewToggleBtn: document.getElementById('viewToggleBtn'),
   viewToggleIcon: document.getElementById('viewToggleIcon'),
@@ -64,7 +77,17 @@ const el = {
   iconQuickPicks: document.getElementById('iconQuickPicks'),
   appDescription: document.getElementById('appDescription'),
   appCheckHealth: document.getElementById('appCheckHealth'),
+  appLaunchCwd: document.getElementById('appLaunchCwd'),
+  appLaunchCommand: document.getElementById('appLaunchCommand'),
+  appLaunchArgs: document.getElementById('appLaunchArgs'),
+  appLaunchReadyPath: document.getElementById('appLaunchReadyPath'),
+  appLaunchAutoStart: document.getElementById('appLaunchAutoStart'),
   deleteAppInModalBtn: document.getElementById('deleteAppInModalBtn'),
+  logsModal: document.getElementById('logsModal'),
+  logsModalTitle: document.getElementById('logsModalTitle'),
+  logsModalMeta: document.getElementById('logsModalMeta'),
+  logsContent: document.getElementById('logsContent'),
+  refreshLogsBtn: document.getElementById('refreshLogsBtn'),
   settingsModal: document.getElementById('settingsModal'),
   settingsForm: document.getElementById('settingsForm'),
   settingTitle: document.getElementById('settingTitle'),
@@ -170,6 +193,8 @@ async function loadConfig() {
     const data = await res.json();
     state.serverMode = true;
     state.authRequired = Boolean(data._meta?.authRequired);
+    state.localControlEnabled = Boolean(data._meta?.localControlEnabled);
+    state.scanRoot = data._meta?.scanRoot || 'F:\\';
     state.config = {
       siteTitle: data.siteTitle || 'App Hub',
       siteSubtitle: data.siteSubtitle || '',
@@ -180,6 +205,7 @@ async function loadConfig() {
   } catch {
     state.serverMode = false;
     state.authRequired = false;
+    state.localControlEnabled = false;
     const saved = localStorage.getItem(LOCAL_STORAGE_KEY);
     if (saved) {
       try {
@@ -246,17 +272,72 @@ function updateStorageIndicator() {
   }
 }
 
+function formatArgsString(args) {
+  if (!Array.isArray(args)) return '';
+  return args
+    .map((arg) => (/\s/.test(arg) ? `"${arg}"` : arg))
+    .join(' ');
+}
+
+function parseArgsInput(raw) {
+  const trimmed = String(raw || '').trim();
+  if (!trimmed) return [];
+  const args = [];
+  const regex = /"([^"]*)"|'([^']*)'|(\S+)/g;
+  let match;
+  while ((match = regex.exec(trimmed)) !== null) {
+    args.push(match[1] ?? match[2] ?? match[3]);
+  }
+  return args;
+}
+
+function syncFastPolling() {
+  const hasStarting = Object.values(state.statuses).some((s) => s?.status === 'starting') || state.pendingOpenApps.size > 0;
+  if (hasStarting && !state.fastPollTimer) {
+    state.fastPollTimer = setInterval(() => {
+      refreshStatuses(false);
+    }, 1500);
+  } else if (!hasStarting && state.fastPollTimer) {
+    clearInterval(state.fastPollTimer);
+    state.fastPollTimer = null;
+  }
+}
+
+function checkPendingOpens() {
+  if (state.pendingOpenApps.size === 0) return;
+  for (const appId of Array.from(state.pendingOpenApps)) {
+    const info = state.statuses[appId];
+    const app = state.config.apps.find((a) => a.id === appId);
+    if (!app) {
+      state.pendingOpenApps.delete(appId);
+      continue;
+    }
+    if (info?.status === 'online' || info?.status === 'degraded') {
+      state.pendingOpenApps.delete(appId);
+      const target = state.config.openInNewTab ? '_blank' : '_self';
+      const opened = window.open(app.url, target, 'noopener,noreferrer');
+      if (!opened && state.config.openInNewTab) {
+        showToast(`${app.name} is online. Click Open to launch it.`);
+      } else {
+        showToast(`Opened ${app.name}`);
+      }
+    } else if (info?.processState === 'error' || (info?.status === 'offline' && !info?.managed)) {
+      state.pendingOpenApps.delete(appId);
+    }
+  }
+}
+
 async function refreshStatuses(manual = false) {
   if (!state.serverMode) {
     el.lastCheckedText.textContent = 'Status check needs Node server';
     return;
   }
-  if (!state.config.checkStatus && !manual) {
+  if (!state.config.checkStatus && !manual && !state.localControlEnabled) {
     el.lastCheckedText.textContent = 'Status check disabled';
     return;
   }
 
-  el.refreshStatusBtn.classList.add('spin');
+  if (manual) el.refreshStatusBtn.classList.add('spin');
   try {
     const res = await fetch('/api/status', { cache: 'no-store' });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -268,6 +349,8 @@ async function refreshStatuses(manual = false) {
       minute: '2-digit',
       second: '2-digit',
     })}`;
+    checkPendingOpens();
+    syncFastPolling();
     renderAll();
     if (manual) showToast('Status refreshed');
   } catch {
@@ -280,11 +363,198 @@ async function refreshStatuses(manual = false) {
 
 function startStatusPolling() {
   if (state.statusTimer) clearInterval(state.statusTimer);
-  if (state.serverMode && state.config.checkStatus) {
+  if (state.serverMode && (state.config.checkStatus || state.localControlEnabled)) {
     state.statusTimer = setInterval(() => {
       if (!document.hidden) refreshStatuses(false);
-    }, 30000);
+    }, 15000);
   }
+}
+
+async function runAppAction(app, action, { openWhenReady = false } = {}) {
+  if (!state.localControlEnabled) return;
+  state.busyApps.add(app.id);
+  if (openWhenReady) {
+    state.pendingOpenApps.add(app.id);
+  }
+  renderApps();
+
+  try {
+    const res = await fetch(`/api/apps/${encodeURIComponent(app.id)}/${action}`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+    });
+    const payload = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      state.pendingOpenApps.delete(app.id);
+      showToast(payload.error || `Failed to ${action} ${app.name}.`, true);
+      return;
+    }
+
+    if (action === 'start' || action === 'restart') {
+      state.statuses[app.id] = {
+        ...(state.statuses[app.id] || {}),
+        status: payload.status === 'online' ? 'online' : 'starting',
+        managed: true,
+        pid: payload.pid ?? state.statuses[app.id]?.pid ?? null,
+        processState: payload.status === 'online' ? 'running' : 'starting',
+      };
+      showToast(payload.message || `Starting ${app.name}...`);
+      if (openWhenReady && payload.status === 'online') {
+        state.pendingOpenApps.delete(app.id);
+        window.open(app.url, state.config.openInNewTab ? '_blank' : '_self', 'noopener,noreferrer');
+      }
+      syncFastPolling();
+    } else if (action === 'stop') {
+      state.pendingOpenApps.delete(app.id);
+      showToast(payload.message || `Stopped ${app.name}`);
+    }
+  } catch (err) {
+    state.pendingOpenApps.delete(app.id);
+    showToast(err.message || `Could not ${action} ${app.name}.`, true);
+  } finally {
+    state.busyApps.delete(app.id);
+    await refreshStatuses(false);
+  }
+}
+
+async function startAllLocalApps() {
+  if (!state.localControlEnabled) return;
+  el.startAllBtn.disabled = true;
+  try {
+    const res = await fetch('/api/apps/start-all', {
+      method: 'POST',
+      headers: getAuthHeaders(),
+    });
+    const payload = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      showToast(payload.error || 'Failed to start local webapps.', true);
+      return;
+    }
+    const started = (payload.results || []).filter((r) => r.ok && !r.alreadyRunning).length;
+    const already = (payload.results || []).filter((r) => r.ok && r.alreadyRunning).length;
+    const failed = (payload.results || []).filter((r) => !r.ok).length;
+    if (failed > 0) {
+      showToast(`Started ${started}, ${already} online, ${failed} failed. Check logs.`, true);
+    } else if (started > 0) {
+      showToast(`Starting ${started} local ${started === 1 ? 'webapp' : 'webapps'}...`);
+    } else {
+      showToast('All local webapps are already online.');
+    }
+    await refreshStatuses(false);
+    syncFastPolling();
+  } catch (err) {
+    showToast(err.message || 'Could not start all webapps.', true);
+  } finally {
+    el.startAllBtn.disabled = false;
+  }
+}
+
+async function stopAllLocalApps() {
+  if (!state.localControlEnabled) return;
+  el.stopAllBtn.disabled = true;
+  try {
+    const res = await fetch('/api/apps/stop-all', {
+      method: 'POST',
+      headers: getAuthHeaders(),
+    });
+    const payload = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      showToast(payload.error || 'Failed to stop local webapps.', true);
+      return;
+    }
+    state.pendingOpenApps.clear();
+    const stopped = (payload.results || []).filter((r) => r.stopped).length;
+    showToast(stopped > 0 ? `Stopped ${stopped} local ${stopped === 1 ? 'webapp' : 'webapps'}` : 'No local webapps were running.');
+    await refreshStatuses(false);
+  } catch (err) {
+    showToast(err.message || 'Could not stop webapps.', true);
+  } finally {
+    el.stopAllBtn.disabled = false;
+  }
+}
+
+async function scanVolumeForApps() {
+  if (!state.localControlEnabled) return;
+  el.scanDriveBtn.disabled = true;
+  try {
+    const res = await fetch('/api/discover', {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify({ addNew: true }),
+    });
+    const payload = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      showToast(payload.error || 'Failed to scan drive.', true);
+      return;
+    }
+    if (payload.config) {
+      state.config = {
+        siteTitle: payload.config.siteTitle,
+        siteSubtitle: payload.config.siteSubtitle,
+        openInNewTab: payload.config.openInNewTab,
+        checkStatus: payload.config.checkStatus,
+        apps: payload.config.apps,
+      };
+    }
+    if (payload.addedCount > 0) {
+      showToast(`Added ${payload.addedCount} new ${payload.addedCount === 1 ? 'webapp' : 'webapps'} from ${payload.scanRoot}`);
+    } else {
+      showToast(`Scanned ${payload.scanRoot} (${payload.discoveredCount} detected, all registered)`);
+    }
+    renderAll();
+    await refreshStatuses(false);
+  } catch (err) {
+    showToast(err.message || 'Drive scan failed.', true);
+  } finally {
+    el.scanDriveBtn.disabled = false;
+  }
+}
+
+async function fetchAndRenderLogs(appId) {
+  try {
+    const res = await fetch(`/api/apps/${encodeURIComponent(appId)}/logs`, { cache: 'no-store' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    el.logsModalTitle.textContent = `${data.name} Logs`;
+    el.logsModalMeta.textContent = `Status: ${data.status}${data.pid ? ` • PID ${data.pid}` : ''}`;
+
+    el.logsContent.innerHTML = '';
+    if (!Array.isArray(data.logs) || data.logs.length === 0) {
+      el.logsContent.textContent = 'No logs captured yet. Start the application from App Hub to stream logs here.';
+      return;
+    }
+
+    for (const entry of data.logs) {
+      const line = document.createElement('div');
+      if (entry.stream === 'stderr') line.className = 'log-stderr';
+      else if (entry.stream === 'system') line.className = 'log-system';
+      const time = entry.ts ? new Date(entry.ts).toLocaleTimeString([], { hour12: false }) : '';
+      line.textContent = `[${time}] ${entry.line}`;
+      el.logsContent.appendChild(line);
+    }
+    el.logsContent.scrollTop = el.logsContent.scrollHeight;
+  } catch (err) {
+    el.logsContent.textContent = `Could not load logs: ${err.message}`;
+  }
+}
+
+function openLogsModal(app) {
+  state.activeLogsAppId = app.id;
+  el.logsModalTitle.textContent = `${app.name} Logs`;
+  el.logsModalMeta.textContent = 'Loading...';
+  el.logsContent.textContent = 'Loading logs...';
+  el.logsModal.showModal();
+  fetchAndRenderLogs(app.id);
+
+  if (state.logsTimer) clearInterval(state.logsTimer);
+  state.logsTimer = setInterval(() => {
+    if (el.logsModal.open && state.activeLogsAppId) {
+      fetchAndRenderLogs(state.activeLogsAppId);
+    } else if (state.logsTimer) {
+      clearInterval(state.logsTimer);
+      state.logsTimer = null;
+    }
+  }, 2000);
 }
 
 function getCategories() {
@@ -330,6 +600,22 @@ function renderHeader() {
 
   el.editModeBtn.setAttribute('aria-pressed', String(state.editMode));
   el.editBanner.classList.toggle('hidden', !state.editMode);
+
+  // Local Volume F: Control Strip
+  const launchableApps = state.config.apps.filter((a) => Boolean(a.launch?.command));
+  el.localControlBar.classList.toggle('hidden', !state.localControlEnabled);
+  if (state.localControlEnabled) {
+    el.scanRootLabel.textContent = `Drive ${state.scanRoot}`;
+    const onlineLocal = launchableApps.filter((a) => state.statuses[a.id]?.status === 'online').length;
+    const startingLocal = launchableApps.filter((a) => state.statuses[a.id]?.status === 'starting').length;
+    if (startingLocal > 0) {
+      el.localControlSummary.textContent = `${onlineLocal}/${launchableApps.length} local webapps online • ${startingLocal} starting...`;
+    } else {
+      el.localControlSummary.textContent = `${onlineLocal}/${launchableApps.length} local webapps online — start one or all without CLI`;
+    }
+    el.startAllBtn.disabled = launchableApps.length === 0;
+    el.stopAllBtn.disabled = onlineLocal === 0 && startingLocal === 0;
+  }
 }
 
 function renderCategories() {
@@ -376,8 +662,17 @@ function createCategoryPill(name, count) {
 }
 
 function createAppCard(app, globalIndex, totalApps) {
+  const hasLaunch = Boolean(state.localControlEnabled && app.launch?.command);
+  const info = state.statuses[app.id];
+  const isOnline = info?.status === 'online' || info?.status === 'degraded';
+  const isStarting = info?.status === 'starting';
+  const isBusy = state.busyApps.has(app.id);
+
   const shell = document.createElement('div');
-  shell.className = state.editMode ? 'card-shell is-editing' : 'card-shell';
+  const classes = ['card-shell'];
+  if (state.editMode) classes.push('is-editing');
+  if (hasLaunch) classes.push('has-launch');
+  shell.className = classes.join(' ');
 
   const link = document.createElement('a');
   link.className = 'app-card';
@@ -386,6 +681,18 @@ function createAppCard(app, globalIndex, totalApps) {
   if (state.config.openInNewTab) {
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
+  }
+
+  if (hasLaunch && !isOnline) {
+    link.addEventListener('click', (e) => {
+      e.preventDefault();
+      if (isStarting) {
+        state.pendingOpenApps.add(app.id);
+        showToast(`${app.name} is starting. It will open when online.`);
+      } else {
+        runAppAction(app, 'start', { openWhenReady: true });
+      }
+    });
   }
 
   const cardTop = document.createElement('div');
@@ -416,8 +723,7 @@ function createAppCard(app, globalIndex, totalApps) {
   const rightMeta = document.createElement('div');
   rightMeta.className = 'card-right-meta';
 
-  if (state.serverMode && state.config.checkStatus && app.checkHealth !== false) {
-    const info = state.statuses[app.id];
+  if (state.serverMode && (state.config.checkStatus || hasLaunch) && app.checkHealth !== false) {
     const badge = document.createElement('span');
     badge.className = 'status-badge';
 
@@ -428,12 +734,15 @@ function createAppCard(app, globalIndex, totalApps) {
     if (info?.status === 'online') {
       badge.classList.add('online');
       text.textContent = info.latencyMs != null ? `${info.latencyMs}ms` : 'online';
+    } else if (info?.status === 'starting') {
+      badge.classList.add('starting');
+      text.textContent = 'starting';
     } else if (info?.status === 'degraded') {
       badge.classList.add('degraded');
       text.textContent = info.statusCode ? `${info.statusCode}` : 'warn';
     } else if (info?.status === 'offline') {
       badge.classList.add('offline');
-      text.textContent = 'offline';
+      text.textContent = info.processState === 'error' ? 'error' : 'offline';
     } else {
       text.textContent = '…';
     }
@@ -464,6 +773,87 @@ function createAppCard(app, globalIndex, totalApps) {
   }
 
   shell.appendChild(link);
+
+  if (hasLaunch) {
+    const actionBar = document.createElement('div');
+    actionBar.className = 'card-action-bar';
+
+    const leftGroup = document.createElement('div');
+    leftGroup.className = 'card-action-group';
+
+    if (isOnline) {
+      const openLink = document.createElement('a');
+      openLink.className = 'mini-btn open';
+      openLink.href = app.url;
+      if (state.config.openInNewTab) {
+        openLink.target = '_blank';
+        openLink.rel = 'noopener noreferrer';
+      }
+      openLink.textContent = '↗ Open';
+
+      const restartBtn = document.createElement('button');
+      restartBtn.type = 'button';
+      restartBtn.className = 'mini-btn';
+      restartBtn.textContent = '↻';
+      restartBtn.title = `Restart ${app.name}`;
+      restartBtn.disabled = isBusy;
+      restartBtn.addEventListener('click', () => runAppAction(app, 'restart'));
+
+      const stopBtn = document.createElement('button');
+      stopBtn.type = 'button';
+      stopBtn.className = 'mini-btn danger';
+      stopBtn.textContent = '■ Stop';
+      stopBtn.disabled = isBusy;
+      stopBtn.addEventListener('click', () => runAppAction(app, 'stop'));
+
+      leftGroup.append(openLink, restartBtn, stopBtn);
+    } else if (isStarting) {
+      const startingBtn = document.createElement('button');
+      startingBtn.type = 'button';
+      startingBtn.className = 'mini-btn starting-pill';
+      startingBtn.textContent = 'Starting…';
+      startingBtn.disabled = true;
+
+      const stopBtn = document.createElement('button');
+      stopBtn.type = 'button';
+      stopBtn.className = 'mini-btn danger';
+      stopBtn.textContent = '■ Stop';
+      stopBtn.disabled = isBusy;
+      stopBtn.addEventListener('click', () => runAppAction(app, 'stop'));
+
+      leftGroup.append(startingBtn, stopBtn);
+    } else {
+      const startBtn = document.createElement('button');
+      startBtn.type = 'button';
+      startBtn.className = 'mini-btn start';
+      startBtn.textContent = isBusy ? 'Starting…' : '▶ Start';
+      startBtn.disabled = isBusy;
+      startBtn.addEventListener('click', () => runAppAction(app, 'start'));
+
+      const startOpenBtn = document.createElement('button');
+      startOpenBtn.type = 'button';
+      startOpenBtn.className = 'mini-btn open';
+      startOpenBtn.textContent = '↗ Start & Open';
+      startOpenBtn.disabled = isBusy;
+      startOpenBtn.addEventListener('click', () => runAppAction(app, 'start', { openWhenReady: true }));
+
+      leftGroup.append(startBtn, startOpenBtn);
+    }
+
+    const rightGroup = document.createElement('div');
+    rightGroup.className = 'card-action-group';
+
+    const logsBtn = document.createElement('button');
+    logsBtn.type = 'button';
+    logsBtn.className = 'mini-btn';
+    logsBtn.textContent = 'Logs';
+    logsBtn.title = `View output logs for ${app.name}`;
+    logsBtn.addEventListener('click', () => openLogsModal(app));
+    rightGroup.appendChild(logsBtn);
+
+    actionBar.append(leftGroup, rightGroup);
+    shell.appendChild(actionBar);
+  }
 
   if (state.editMode) {
     const editBar = document.createElement('div');
@@ -588,6 +978,11 @@ function openAppModal(app = null) {
     el.appColor.value = app.color || '#38bdf8';
     el.appDescription.value = app.description || '';
     el.appCheckHealth.checked = app.checkHealth !== false;
+    el.appLaunchCwd.value = app.launch?.cwd || '';
+    el.appLaunchCommand.value = app.launch?.command || '';
+    el.appLaunchArgs.value = formatArgsString(app.launch?.args);
+    el.appLaunchReadyPath.value = app.launch?.readyPath || '';
+    el.appLaunchAutoStart.checked = app.launch?.autoStart !== false;
     el.deleteAppInModalBtn.classList.remove('hidden');
   } else {
     el.appModalTitle.textContent = 'Add Application';
@@ -599,6 +994,11 @@ function openAppModal(app = null) {
     el.appColor.value = COLOR_PRESETS[state.config.apps.length % COLOR_PRESETS.length];
     el.appDescription.value = '';
     el.appCheckHealth.checked = true;
+    el.appLaunchCwd.value = '';
+    el.appLaunchCommand.value = '';
+    el.appLaunchArgs.value = '';
+    el.appLaunchReadyPath.value = '';
+    el.appLaunchAutoStart.checked = true;
     el.deleteAppInModalBtn.classList.add('hidden');
   }
 
@@ -680,6 +1080,19 @@ function bindEvents() {
   el.doneEditBtn.addEventListener('click', toggleEditMode);
 
   el.refreshStatusBtn.addEventListener('click', () => refreshStatuses(true));
+  el.startAllBtn.addEventListener('click', startAllLocalApps);
+  el.stopAllBtn.addEventListener('click', stopAllLocalApps);
+  el.scanDriveBtn.addEventListener('click', scanVolumeForApps);
+  el.refreshLogsBtn.addEventListener('click', () => {
+    if (state.activeLogsAppId) fetchAndRenderLogs(state.activeLogsAppId);
+  });
+  el.logsModal.addEventListener('close', () => {
+    state.activeLogsAppId = null;
+    if (state.logsTimer) {
+      clearInterval(state.logsTimer);
+      state.logsTimer = null;
+    }
+  });
 
   el.viewToggleBtn.addEventListener('click', () => {
     applyViewMode(state.viewMode === 'grid' ? 'list' : 'grid');
@@ -725,6 +1138,18 @@ function bindEvents() {
       description: el.appDescription.value.trim(),
       checkHealth: el.appCheckHealth.checked,
     };
+
+    const launchCommand = el.appLaunchCommand.value.trim();
+    if (launchCommand) {
+      entry.launch = {
+        command: launchCommand,
+        args: parseArgsInput(el.appLaunchArgs.value),
+        cwd: el.appLaunchCwd.value.trim(),
+        autoStart: el.appLaunchAutoStart.checked,
+      };
+      const readyPath = el.appLaunchReadyPath.value.trim();
+      if (readyPath) entry.launch.readyPath = readyPath;
+    }
 
     const existingIdx = state.config.apps.findIndex((a) => a.id === entry.id);
     const apps = [...state.config.apps];
@@ -818,7 +1243,7 @@ function bindEvents() {
       return;
     }
 
-    if (e.key.toLowerCase() === 'n' && !isTyping && !el.appModal.open && !el.settingsModal.open) {
+    if (e.key.toLowerCase() === 'n' && !isTyping && !el.appModal.open && !el.settingsModal.open && !el.logsModal.open) {
       e.preventDefault();
       openAppModal(null);
       return;

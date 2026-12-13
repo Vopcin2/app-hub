@@ -118,6 +118,34 @@
       <button id="doneEditBtn" class="btn btn-secondary btn-sm" type="button">Done</button>
     </div>
 
+    <div id="localControlBar" class="local-control-bar hidden" aria-label="Local webapp controls">
+      <div class="local-control-info">
+        <span class="local-badge" id="scanRootLabel">Volume F:</span>
+        <span id="localControlSummary" class="local-summary">Local launcher ready</span>
+      </div>
+      <div class="local-control-actions">
+        <button id="startAllBtn" class="btn btn-start btn-sm" type="button" title="Start every offline local webapp">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <polygon points="6 4 20 12 6 20 6 4"></polygon>
+          </svg>
+          <span>Start All</span>
+        </button>
+        <button id="stopAllBtn" class="btn btn-danger btn-sm" type="button" title="Stop all running local webapps">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <rect x="5" y="5" width="14" height="14" rx="2"></rect>
+          </svg>
+          <span>Stop All</span>
+        </button>
+        <button id="scanDriveBtn" class="btn btn-secondary btn-sm" type="button" title="Scan Volume F: for new local webapps">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="8"></circle>
+            <path d="m21 21-4.3-4.3"></path>
+          </svg>
+          <span>Scan F:</span>
+        </button>
+      </div>
+    </div>
+
     <nav class="category-bar" aria-label="Filter by category">
       <div id="categoryPills" class="category-pills"></div>
       <div class="meta-clock" id="liveClock" aria-label="Current time"></div>
@@ -196,6 +224,44 @@
           <input id="appCheckHealth" type="checkbox" checked />
           <span>Monitor live online status for this link</span>
         </label>
+
+        <div class="divider"></div>
+
+        <div class="launch-config-section">
+          <div class="launch-config-header">
+            <strong>Local Launch Script (Optional)</strong>
+            <span>Set a local command so App Hub can start and stop this webapp with one click.</span>
+          </div>
+
+          <label class="field">
+            <span>Working Directory (Folder Path)</span>
+            <input id="appLaunchCwd" type="text" maxlength="260" placeholder="e.g. F:\Block_diagramV1" />
+          </label>
+
+          <div class="field-row launch-cmd-row">
+            <label class="field">
+              <span>Command</span>
+              <input id="appLaunchCommand" type="text" maxlength="260" placeholder="e.g. node, npm, python" />
+            </label>
+
+            <label class="field">
+              <span>Arguments</span>
+              <input id="appLaunchArgs" type="text" maxlength="500" placeholder="e.g. server.mjs or run dev" />
+            </label>
+          </div>
+
+          <div class="field-row launch-cmd-row">
+            <label class="field">
+              <span>Health Check Path (Optional)</span>
+              <input id="appLaunchReadyPath" type="text" maxlength="120" placeholder="e.g. /api/health or /" />
+            </label>
+
+            <label class="checkbox-field launch-autostart-field">
+              <input id="appLaunchAutoStart" type="checkbox" checked />
+              <span>Include in "Start All"</span>
+            </label>
+          </div>
+        </div>
       </div>
 
       <div class="modal-footer">
@@ -267,6 +333,30 @@
         </div>
       </div>
     </form>
+  </dialog>
+
+  <!-- Logs Modal -->
+  <dialog id="logsModal" class="modal modal-wide" aria-labelledby="logsModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h2 id="logsModalTitle">Application Logs</h2>
+          <span id="logsModalMeta" class="logs-meta"></span>
+        </div>
+        <button type="button" class="btn btn-icon modal-close" data-close-modal="logsModal" aria-label="Close">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <pre id="logsContent" class="logs-console">No logs yet.</pre>
+      </div>
+
+      <div class="modal-footer">
+        <button id="refreshLogsBtn" type="button" class="btn btn-secondary btn-sm">Refresh Logs</button>
+        <div class="modal-footer-right">
+          <button type="button" class="btn btn-primary btn-sm" data-close-modal="logsModal">Close</button>
+        </div>
+      </div>
+    </div>
   </dialog>
 
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
