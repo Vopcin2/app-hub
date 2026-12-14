@@ -19,8 +19,8 @@
           "server.mjs"
         ],
         "cwd": "F:\\Block_diagramV1",
-        "readyPath": "/api/health",
-        "autoStart": true
+        "autoStart": true,
+        "readyPath": "/api/health"
       }
     },
     {
@@ -38,8 +38,8 @@
           "server/index.js"
         ],
         "cwd": "F:\\DLI_EPC_APP",
-        "readyPath": "/",
-        "autoStart": true
+        "autoStart": true,
+        "readyPath": "/"
       }
     },
     {
@@ -52,13 +52,15 @@
       "color": "#a78bfa",
       "checkHealth": true,
       "launch": {
-        "command": "F:\\Comfy-Desktop\\ComfyUI-Installs\\ComfyUI\\standalone-env\\python.exe",
+        "command": "F:\\Comfy-Desktop\\ComfyUI-Installs\\ComfyUI\\ComfyUI\\.venv\\Scripts\\python.exe",
         "args": [
+          "-s",
           "main.py",
           "--listen",
           "127.0.0.1",
           "--port",
           "8188",
+          "--enable-manager",
           "--extra-model-paths-config",
           "C:\\Users\\conno\\AppData\\Roaming\\Comfy Desktop\\instance-model-paths\\inst-1797039743038.yaml",
           "--input-directory",
@@ -67,9 +69,41 @@
           "F:\\Comfy-Desktop\\ComfyUI-Shared\\output"
         ],
         "cwd": "F:\\Comfy-Desktop\\ComfyUI-Installs\\ComfyUI\\ComfyUI",
-        "readyPath": "/system_stats",
-        "autoStart": true
+        "autoStart": true,
+        "readyPath": "/system_stats"
       }
+    },
+    {
+      "id": "app-mxmfds9m",
+      "name": "Antigravity Telemetry Studio",
+      "url": "http://localhost:3840/",
+      "description": "Measure Token Usage, Cache Efficiency, Cost Analytics & Budget Guardrails",
+      "category": "AI & Media",
+      "icon": "📊",
+      "color": "#fbbf24",
+      "checkHealth": true,
+      "launch": {
+        "command": "node",
+        "args": [
+          "bin/cli.mjs",
+          "serve",
+          "--port",
+          "3840"
+        ],
+        "cwd": "F:\\ag-telemetry-studio",
+        "autoStart": true,
+        "readyPath": "/api/health"
+      }
+    },
+    {
+      "id": "app-mxmikx1q",
+      "name": "Audio Visualizer Playground",
+      "url": "http://localhost:5173/",
+      "description": "Audio Visualizer that supports 3d models, Wav, Mp3, browser sharing, and youtube playback",
+      "category": "General",
+      "icon": "🎵",
+      "color": "#f472b6",
+      "checkHealth": true
     }
   ]
 }

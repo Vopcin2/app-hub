@@ -659,9 +659,15 @@ async function inspectCandidateFolder(folderPath) {
 
   // Special case: Comfy-Desktop bundle containing ComfyUI-Installs/ComfyUI/ComfyUI/main.py
   const comfyMain = path.join(folderPath, 'ComfyUI-Installs', 'ComfyUI', 'ComfyUI', 'main.py');
+  const comfyVenvPy = path.join(folderPath, 'ComfyUI-Installs', 'ComfyUI', 'ComfyUI', '.venv', 'Scripts', 'python.exe');
   const comfyStandalonePy = path.join(folderPath, 'ComfyUI-Installs', 'ComfyUI', 'standalone-env', 'python.exe');
+  const comfyPython = fsSync.existsSync(comfyVenvPy)
+    ? comfyVenvPy
+    : fsSync.existsSync(comfyStandalonePy)
+      ? comfyStandalonePy
+      : 'python';
   if (fsSync.existsSync(comfyMain)) {
-    const args = ['main.py', '--listen', '127.0.0.1', '--port', '8188'];
+    const args = ['-s', 'main.py', '--listen', '127.0.0.1', '--port', '8188'];
     const yamlPath = await findComfyModelYaml();
     if (yamlPath) {
       args.push('--extra-model-paths-config', yamlPath);
@@ -681,7 +687,7 @@ async function inspectCandidateFolder(folderPath) {
       color: '#a78bfa',
       checkHealth: true,
       launch: {
-        command: fsSync.existsSync(comfyStandalonePy) ? comfyStandalonePy : 'python',
+        command: comfyPython,
         args,
         cwd: path.dirname(comfyMain),
         readyPath: '/system_stats',
