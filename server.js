@@ -1195,13 +1195,6 @@ server.on('error', (err) => {
   throw err;
 });
 
-server.listen(PORT, HOST, () => {
-  console.log(`App Hub server listening at http://${HOST}:${PORT}`);
-  console.log(`Data file: ${DATA_FILE}`);
-  console.log(`Scan root: ${SCAN_ROOT}`);
-  console.log(`Admin token protection: ${ADMIN_TOKEN ? 'enabled' : 'disabled'}`);
-});
-
 async function shutdown(signal) {
   console.log(`Received ${signal}. Closing server...`);
   const stopPromises = [];
@@ -1216,5 +1209,28 @@ async function shutdown(signal) {
   setTimeout(() => process.exit(1), 5000).unref();
 }
 
-process.on('SIGINT', () => shutdown('SIGINT'));
-process.on('SIGTERM', () => shutdown('SIGTERM'));
+const isMain = process.argv[1] && path.resolve(process.argv[1]) === path.resolve(__filename);
+
+if (isMain) {
+  server.listen(PORT, HOST, () => {
+    console.log(`App Hub server listening at http://${HOST}:${PORT}`);
+    console.log(`Data file: ${DATA_FILE}`);
+    console.log(`Scan root: ${SCAN_ROOT}`);
+    console.log(`Admin token protection: ${ADMIN_TOKEN ? 'enabled' : 'disabled'}`);
+  });
+
+  process.on('SIGINT', () => shutdown('SIGINT'));
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+}
+
+export {
+  isValidHttpUrl,
+  isLoopbackHost,
+  sanitizeColor,
+  parseCommandArgs,
+  normalizeLaunch,
+  validateAndNormalizeConfig,
+  inspectCandidateFolder,
+  discoverVolumeApps,
+  normalizeUrlKey,
+};
