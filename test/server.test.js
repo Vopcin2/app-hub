@@ -294,4 +294,104 @@ describe('App Hub HTTP integration', () => {
     assert.equal(payload.addedCount, 1);
     assert.equal(payload.added[0].id, 'app-demo-service');
   });
+
+  it('caches GET /api/status briefly, supports ?refresh=1, and emits security headers', async () => {
+    const first = await fetch(`${baseUrl}/api/status`);
+    assert.equal(first.status, 200);
+    assert.equal(first.headers.get('x-content-type-options'), 'nosniff');
+    assert.equal(first.headers.get('x-frame-options'), 'SAMEORIGIN');
+    assert.equal(first.headers.get('referrer-policy'), 'same-origin');
+    const body1 = await first.json();
+    assert.equal(body1.cached, false);
+
+    const second = await fetch(`${baseUrl}/api/status`);
+    assert.equal(second.status, 200);
+    const body2 = await second.json();
+    assert.equal(body2.cached, true);
+    assert.equal(body2.checkedAt, body1.checkedAt);
+
+    const refreshed = await fetch(`${baseUrl}/api/status?refresh=1`);
+    assert.equal(refreshed.status, 200);
+    const body3 = await refreshed.json();
+    assert.equal(body3.cached, false);
+  });
+
+  it('rejects malformed JSON on PUT /api/config with HTTP 400', async () => {
+    const resp = await fetch(`${baseUrl}/api/config`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{bad json',
+    });
+    assert.equal(resp.status, 400);
+  });
+});
+
+describe('App Hub admin token auth guard', () => {
+  let tmpDir;
+  let port;
+  let baseUrl;
+  let child;
+
+  before(async () => {
+    tmpDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'apphub-auth-'));
+    port = await getFreePort();
+    baseUrl = `http://127.0.0.1:${port}`;
+    child = spawn(process.execPath, [SERVER_PATH], {
+      cwd: path.resolve(__dirname, '..'),
+      env: {
+        ...process.env,
+        HOST: '127.0.0.1',
+        PORT: String(port),
+        DATA_FILE: path.join(tmpDir, 'apps.json'),
+        SCAN_ROOT: tmpDir,
+        ADMIN_TOKEN: 'super-secret-token',
+      },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    await waitForHealth(baseUrl, child);
+  });
+
+  after(async () => {
+    if (child && child.exitCode === null) {
+      await new Promise((resolve) => {
+        const timer = setTimeout(() => {
+          if (child.exitCode === null) child.kill('SIGKILL');
+          resolve();
+        }, 2000);
+        child.once('exit', () => {
+          clearTimeout(timer);
+          resolve();
+        });
+        child.kill('SIGTERM');
+      });
+    }
+    if (tmpDir && fs.existsSync(tmpDir)) {
+      await fsp.rm(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it('returns 401 without valid Bearer token on protected mutations and accepts valid token', async () => {
+    const noAuth = await fetch(`${baseUrl}/api/config`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ apps: [] }),
+    });
+    assert.equal(noAuth.status, 401);
+
+    const wrongAuth = await fetch(`${baseUrl}/api/discover`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer wrong-token' },
+    });
+    assert.equal(wrongAuth.status, 401);
+
+    const okAuth = await fetch(`${baseUrl}/api/config`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer super-secret-token',
+      },
+      body: JSON.stringify({ siteTitle: 'Authed Hub', apps: [] }),
+    });
+    assert.equal(okAuth.status, 200);
+  });
 });
