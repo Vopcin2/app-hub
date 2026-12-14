@@ -20,6 +20,10 @@ const ADMIN_TOKEN = (process.env.ADMIN_TOKEN || '').trim();
 const SCAN_ROOT = (process.env.SCAN_ROOT || (process.platform === 'win32' ? 'F:\\' : '/')).trim();
 const MAX_BODY_BYTES = 1024 * 1024; // 1 MB
 const HEALTH_TIMEOUT_MS = 2500;
+const STATUS_CACHE_TTL_MS = Math.max(
+  0,
+  Number.parseInt(process.env.STATUS_CACHE_TTL_MS ?? '2500', 10) || 0
+);
 const MAX_LOG_LINES = 250;
 
 const MIME_TYPES = {
@@ -60,6 +64,12 @@ const SKIP_SCAN_DIRS = new Set([
 ]);
 
 let writeLock = Promise.resolve();
+let statusCache = { expiresAt: 0, payload: null };
+let statusInFlight = null;
+
+function invalidateStatusCache() {
+  statusCache = { expiresAt: 0, payload: null };
+}
 
 /** @type {Map<string, any>} */
 const managedProcesses = new Map();
@@ -233,6 +243,7 @@ async function saveConfig(config) {
     const tempFile = `${DATA_FILE}.${process.pid}.${Date.now()}.tmp`;
     await fs.writeFile(tempFile, serialized, 'utf8');
     await fs.rename(tempFile, DATA_FILE);
+    invalidateStatusCache();
     return normalized;
   });
 
@@ -247,6 +258,8 @@ function sendJson(res, statusCode, data) {
     'Content-Length': Buffer.byteLength(body),
     'Cache-Control': 'no-store',
     'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'SAMEORIGIN',
+    'Referrer-Policy': 'same-origin',
   });
   res.end(body);
 }
@@ -464,6 +477,7 @@ async function startLocalApp(app) {
   procRecord.child = child;
   procRecord.pid = child.pid ?? null;
   managedProcesses.set(app.id, procRecord);
+  invalidateStatusCache();
 
   child.stdout?.on('data', (chunk) => appendLog(procRecord, 'stdout', chunk));
   child.stderr?.on('data', (chunk) => appendLog(procRecord, 'stderr', chunk));
@@ -555,6 +569,7 @@ async function findListeningPidByPort(port) {
 }
 
 async function stopLocalApp(app) {
+  invalidateStatusCache();
   const procRecord = managedProcesses.get(app.id);
 
   if (isProcessAlive(procRecord)) {
@@ -867,7 +882,7 @@ function normalizeUrlKey(rawUrl) {
   }
 }
 
-async function handleApi(req, res, pathname) {
+async function handleApi(req, res, pathname, searchParams = new URLSearchParams()) {
   if (pathname === '/health' && req.method === 'GET') {
     sendJson(res, 200, {
       status: 'ok',
@@ -934,20 +949,47 @@ async function handleApi(req, res, pathname) {
 
   if (pathname === '/api/status' && req.method === 'GET') {
     try {
-      const config = await readConfig();
-      const results = {};
-      const appsToCheck = config.apps.filter((app) => app.checkHealth !== false || app.launch?.command);
+      const forceRefresh = searchParams.get('refresh') === '1' || searchParams.get('fresh') === '1';
+      if (
+        STATUS_CACHE_TTL_MS > 0 &&
+        !forceRefresh &&
+        statusCache.payload &&
+        Date.now() < statusCache.expiresAt
+      ) {
+        sendJson(res, 200, { ...statusCache.payload, cached: true });
+        return true;
+      }
 
-      await Promise.all(
-        appsToCheck.map(async (app) => {
-          results[app.id] = await checkSingleApp(app);
-        })
-      );
+      if (!statusInFlight) {
+        statusInFlight = (async () => {
+          const config = await readConfig();
+          const results = {};
+          const appsToCheck = config.apps.filter((app) => app.checkHealth !== false || app.launch?.command);
 
-      sendJson(res, 200, {
-        checkedAt: new Date().toISOString(),
-        results,
-      });
+          await Promise.all(
+            appsToCheck.map(async (app) => {
+              results[app.id] = await checkSingleApp(app);
+            })
+          );
+
+          const payload = {
+            checkedAt: new Date().toISOString(),
+            results,
+          };
+          if (STATUS_CACHE_TTL_MS > 0) {
+            statusCache = {
+              expiresAt: Date.now() + STATUS_CACHE_TTL_MS,
+              payload,
+            };
+          }
+          return payload;
+        })().finally(() => {
+          statusInFlight = null;
+        });
+      }
+
+      const payload = await statusInFlight;
+      sendJson(res, 200, { ...payload, cached: false });
     } catch (err) {
       sendJson(res, 500, { error: err.message || 'Failed to check app status.' });
     }
@@ -1156,6 +1198,7 @@ async function serveStatic(req, res, pathname) {
       'Content-Length': content.length,
       'Cache-Control': 'no-cache',
       'X-Content-Type-Options': 'nosniff',
+      'X-Frame-Options': 'SAMEORIGIN',
       'Referrer-Policy': 'same-origin',
     });
 
@@ -1178,7 +1221,7 @@ async function serveStatic(req, res, pathname) {
 const server = http.createServer(async (req, res) => {
   try {
     const reqUrl = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
-    const handled = await handleApi(req, res, reqUrl.pathname);
+    const handled = await handleApi(req, res, reqUrl.pathname, reqUrl.searchParams);
     if (!handled) {
       await serveStatic(req, res, reqUrl.pathname);
     }

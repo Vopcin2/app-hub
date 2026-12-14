@@ -100,10 +100,20 @@
       "name": "Audio Visualizer Playground",
       "url": "http://localhost:5173/",
       "description": "Audio Visualizer that supports 3d models, Wav, Mp3, browser sharing, and youtube playback",
-      "category": "General",
+      "category": "AI & Media",
       "icon": "🎵",
       "color": "#f472b6",
-      "checkHealth": true
+      "checkHealth": true,
+      "launch": {
+        "command": "npm",
+        "args": [
+          "run",
+          "dev"
+        ],
+        "cwd": "F:\\music-visualizer-playground",
+        "autoStart": true,
+        "readyPath": "/"
+      }
     }
   ]
 }
