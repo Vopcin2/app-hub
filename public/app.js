@@ -118,6 +118,22 @@ function isValidHttpUrl(raw) {
   }
 }
 
+function resolveAppLaunchUrl(raw) {
+  try {
+    const parsed = new URL(raw);
+    const pageHost = window.location.hostname;
+    const isPageLoopback = pageHost === 'localhost' || pageHost === '127.0.0.1';
+    const isTargetLoopback = parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1';
+    if (isPageLoopback && isTargetLoopback && parsed.hostname !== pageHost) {
+      parsed.hostname = pageHost;
+      return parsed.toString();
+    }
+    return parsed.toString();
+  } catch {
+    return raw;
+  }
+}
+
 function formatDisplayUrl(rawUrl) {
   try {
     const parsed = new URL(rawUrl);
@@ -315,7 +331,7 @@ function checkPendingOpens() {
     if (info?.status === 'online' || info?.status === 'degraded') {
       state.pendingOpenApps.delete(appId);
       const target = state.config.openInNewTab ? '_blank' : '_self';
-      const opened = window.open(app.url, target, 'noopener,noreferrer');
+      const opened = window.open(resolveAppLaunchUrl(app.url), target, 'noopener,noreferrer');
       if (!opened && state.config.openInNewTab) {
         showToast(`${app.name} is online. Click Open to launch it.`);
       } else {
@@ -401,7 +417,7 @@ async function runAppAction(app, action, { openWhenReady = false } = {}) {
       showToast(payload.message || `Starting ${app.name}...`);
       if (openWhenReady && payload.status === 'online') {
         state.pendingOpenApps.delete(app.id);
-        window.open(app.url, state.config.openInNewTab ? '_blank' : '_self', 'noopener,noreferrer');
+        window.open(resolveAppLaunchUrl(app.url), state.config.openInNewTab ? '_blank' : '_self', 'noopener,noreferrer');
       }
       syncFastPolling();
     } else if (action === 'stop') {
@@ -676,7 +692,7 @@ function createAppCard(app, globalIndex, totalApps) {
 
   const link = document.createElement('a');
   link.className = 'app-card';
-  link.href = isValidHttpUrl(app.url) ? app.url : '#';
+  link.href = isValidHttpUrl(app.url) ? resolveAppLaunchUrl(app.url) : '#';
   link.style.setProperty('--card-accent', app.color || '#38bdf8');
   if (state.config.openInNewTab) {
     link.target = '_blank';
@@ -784,7 +800,7 @@ function createAppCard(app, globalIndex, totalApps) {
     if (isOnline) {
       const openLink = document.createElement('a');
       openLink.className = 'mini-btn open';
-      openLink.href = app.url;
+      openLink.href = resolveAppLaunchUrl(app.url);
       if (state.config.openInNewTab) {
         openLink.target = '_blank';
         openLink.rel = 'noopener noreferrer';

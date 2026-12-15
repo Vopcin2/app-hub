@@ -45,7 +45,7 @@
     {
       "id": "app-comfyui",
       "name": "ComfyUI Studio",
-      "url": "http://127.0.0.1:8188/",
+      "url": "http://localhost:8188/",
       "description": "Local GPU image generation node workflow studio.",
       "category": "AI & Media",
       "icon": "🎨",
@@ -113,6 +113,27 @@
         "cwd": "F:\\music-visualizer-playground",
         "autoStart": true,
         "readyPath": "/"
+      }
+    },
+    {
+      "id": "app-social-stage",
+      "name": "Social-Stage",
+      "url": "http://localhost:3890/",
+      "description": "Local-first social media staging, algorithmic form-fitting, and publishing studio for LinkedIn, YouTube, Instagram, and X.",
+      "category": "AI & Media",
+      "icon": "🎬",
+      "color": "#38bdf8",
+      "checkHealth": true,
+      "launch": {
+        "command": "node",
+        "args": [
+          "dist/server/index.js",
+          "--port",
+          "3890"
+        ],
+        "cwd": "F:\\Social-Stage",
+        "autoStart": true,
+        "readyPath": "/api/health"
       }
     }
   ]

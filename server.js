@@ -695,7 +695,7 @@ async function inspectCandidateFolder(folderPath) {
     return {
       id: 'app-comfyui',
       name: 'ComfyUI',
-      url: 'http://127.0.0.1:8188',
+      url: 'http://localhost:8188',
       description: 'Local GPU image generation workflow studio.',
       category: 'AI & Media',
       icon: '🎨',
@@ -819,7 +819,7 @@ async function inspectCandidateFolder(folderPath) {
       return {
         id: `app-${slug || crypto.randomUUID().slice(0, 6)}`,
         name: prettifyName(folderName),
-        url: `http://127.0.0.1:${port}`,
+        url: `http://localhost:${port}`,
         description: `Local Python webapp in ${folderPath}`,
         category: 'Local Apps',
         icon: '🐍',
